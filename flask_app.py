@@ -248,7 +248,7 @@ HTML_TEMPLATE = """
         .klaar .aantal-knoppen, .klaar .aantal-badge { opacity: 0.5; }
         .acties { display: flex; align-items: center; white-space: nowrap; gap: 8px; }
         .acties a { text-decoration: none; margin-left: 4px; font-weight: bold; font-size: 18px; }
-        .kast-wissel-select { font-size: 12px; padding: 3px 5px; border: 1px solid #ddd; border-radius: 4px; color: #555; background: #f8f9fa; max-width: 105px; cursor: pointer; }
+        .kast-wissel-select { font-size: 12px; padding: 3px 5px; border: 1px solid #ddd; border-radius: 4px; color: #555; background: #f8f9fa; max-width: 30px; cursor: pointer; }
         .vink { color: #28a745; }
         .verwijder { color: #dc3545; }
         .lege-kast-melding { color: #888; text-align: center; padding: 15px 5px; font-size: 14px; font-style: italic; }
