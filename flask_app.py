@@ -285,7 +285,7 @@ HTML_TEMPLATE = """
                     <a href="/kasten/verplaats/{{ k | urlencode }}/omhoog" class="volgorde-btn {% if loop.first %}uit{% endif %}" title="Omhoog">↑</a>
                     <a href="/kasten/verplaats/{{ k | urlencode }}/omlaag" class="volgorde-btn {% if loop.last %}uit{% endif %}" title="Omlaag">↓</a>
                     {% if k != 'Overig' %}
-                    <a href="/kasten/verwijder/{{ k | urlencode }}" class="kast-verwijder-btn" title="Verwijder kast (items gaan naar Overig)">✕</a>
+                    <a href="/kasten/verwijder/{{ k | urlencode }}" class="kast-verwijder-btn" title="Verwijder kast (items gaan naar Overig)" onclick="return confirm('Kast {{ k | e }} verwijderen? Alle producten verhuizen naar Overig.');">✕</a>
                     {% else %}
                     <span class="kast-verwijder-placeholder"></span>
                     {% endif %}
@@ -334,7 +334,7 @@ HTML_TEMPLATE = """
                             </div>
                             <div class="acties">
                                 <a class="vink" href="/wissel/{{ item[0] }}" title="Afvinken">✓</a>
-                                <a class="verwijder" href="/verwijder/{{ item[0] }}" title="Verwijderen">✕</a>
+                                <a class="verwijder" href="/verwijder/{{ item[0] }}" title="Verwijderen" onclick="return confirm('Weet je zeker dat je {{ item[1] | e }} wilt verwijderen?');">✕</a>
                             </div>
                         </li>
                         {% endfor %}
@@ -410,7 +410,7 @@ HTML_TEMPLATE = """
                                             </select>
                                         </form>
                                         <a class="vink" href="/wissel/{{ item[0] }}">{{ '↩' if item[2] else '✓' }}</a>
-                                        <a class="verwijder" href="/verwijder/{{ item[0] }}">✕</a>
+                                        <a class="verwijder" href="/verwijder/{{ item[0] }}" title="Verwijderen" onclick="return confirm('Weet je zeker dat je {{ item[1] | e }} wilt verwijderen?');">✕</a>
                                     </div>
                                 </li>
                                 {% endfor %}
@@ -444,7 +444,7 @@ HTML_TEMPLATE = """
                     <span class="{{ 'klaar' if item[2] else '' }}">{{ item[1] }}</span>
                     <div class="acties">
                         <a class="vink" href="/wissel/{{ item[0] }}">{{ '↩' if item[2] else '✓' }}</a>
-                        <a class="verwijder" href="/verwijder/{{ item[0] }}">✕</a>
+                        <a class="verwijder" href="/verwijder/{{ item[0] }}" title="Verwijderen" onclick="return confirm('Weet je zeker dat je deze taak wilt verwijderen?');">✕</a>
                     </div>
                 </li>
                 {% else %}
@@ -522,7 +522,6 @@ HTML_TEMPLATE = """
             btnToonAlles.textContent = '📋 Toon alle kasten tegelijk';
             slaActieveKastOp(kastSelect.value);
             updateLiveKastWeergave("Handmatig gekozen");
-            productInput.focus();
         });
 
         btnVolgendeKast.addEventListener('click', () => {
@@ -536,7 +535,6 @@ HTML_TEMPLATE = """
             btnToonAlles.textContent = '📋 Toon alle kasten tegelijk';
             slaActieveKastOp(kastSelect.value);
             updateLiveKastWeergave("Handmatig gekozen");
-            productInput.focus();
         });
 
         kastSelect.addEventListener('change', () => {
