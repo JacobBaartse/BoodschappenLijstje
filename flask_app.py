@@ -98,6 +98,16 @@ LOGIN_TEMPLATE = """
 <!DOCTYPE html>
 <html lang="nl">
 <head>
+  <!-- Koppel het manifest -->
+  <link rel="manifest" href="static/manifest.json">
+  <meta name="theme-color" content="#000000">
+
+  <!-- Registreer de Service Worker -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('static/sw.js');
+    }
+  </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Inloggen</title>
@@ -130,6 +140,16 @@ HTML_TEMPLATE = """
 <!DOCTYPE html>
 <html lang="nl">
 <head>
+  <!-- Koppel het manifest -->
+  <link rel="manifest" href="static/manifest.json">
+  <meta name="theme-color" content="#000000">
+
+  <!-- Registreer de Service Worker -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('static/sw.js');
+    }
+  </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Boodschappen & Taken</title>
@@ -162,9 +182,9 @@ HTML_TEMPLATE = """
         h3.kast-kop { font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; color: #28a745; background: #eef8f0; padding: 6px 10px; border-radius: 4px; margin: 18px 0 8px 0; display: flex; justify-content: space-between; align-items: center; }
         form.toevoegen { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
         input[type="text"], select { padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 16px; min-width: 0; background: white; }
-        input.omschrijving-veld { flex: 1 1 150px; }
-        input.aantal-veld { flex: 0 0 55px; text-align: center; }
-        select.kast-veld { flex: 1 1 130px; color: #333; }
+        input.omschrijving-veld { flex: 1 1 100px; }
+        input.aantal-veld { flex: 0 0 15px; text-align: center; }
+        select.kast-veld { flex: 1 1 100px; color: #333; }
         button { padding: 10px 15px; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; }
         .btn-taken { background-color: #007bff; }
         .btn-taken:hover { background-color: #0069d9; }
@@ -260,13 +280,12 @@ HTML_TEMPLATE = """
             {% if verberg_klaar %}
                 👁️ Toon afgevinkt ({{ verborgen_aantal }})
             {% else %}
-                🛒 Winkelmodus (verberg afgevinkt)
+                🛒 Winkelmodus
             {% endif %}
         </a>
         {% if not verberg_klaar %}
-        <button type="button" class="top-knop" onclick="document.getElementById('kasten-beheer').classList.toggle('open')">🗄️ Kasten beheren</button>
+        <button type="button" class="top-knop" onclick="document.getElementById('kasten-beheer').classList.toggle('open')">🗄️ Kasten</button>
         {% endif %}
-        <a href="/uitloggen" class="top-knop">Uitloggen</a>
     </div>
 
     {% if not verberg_klaar %}
