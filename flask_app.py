@@ -179,7 +179,6 @@ HTML_TEMPLATE = """
         .kolom { flex: 1; min-width: 300px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); }
         h2 { margin-top: 0; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
         .afgevinkt-info { font-size: 13px; font-weight: normal; color: #6c757d; }
-        h3.kast-kop { font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; color: #28a745; background: #eef8f0; padding: 6px 10px; border-radius: 4px; margin: 18px 0 8px 0; display: flex; justify-content: space-between; align-items: center; }
         form.toevoegen { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
         input[type="text"], select { padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 16px; min-width: 0; background: white; }
         input.omschrijving-veld { flex: 1 1 100px; }
@@ -234,26 +233,6 @@ HTML_TEMPLATE = """
             display: block;
             margin-top: 2px;
         }
-        .toon-alle-balk {
-            display: flex;
-            justify-content: flex-end;
-            margin-bottom: 10px;
-        }
-        .toon-alle-btn {
-            background: none;
-            border: 1px solid #ccc;
-            color: #555;
-            font-size: 12px;
-            padding: 4px 10px;
-            border-radius: 12px;
-            cursor: pointer;
-        }
-        .toon-alle-btn:hover { background: #f0f0f0; }
-        .toon-alle-btn.actief {
-            background: #28a745;
-            color: white;
-            border-color: #28a745;
-        }
 
         ul { list-style: none; padding: 0; margin: 0; }
         li.item-rij { padding: 10px 5px; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -278,9 +257,9 @@ HTML_TEMPLATE = """
     <div class="top-bar">
         <a href="/wissel_verberg_klaar" class="top-knop {% if verberg_klaar %}actief{% endif %}">
             {% if verberg_klaar %}
-                👁️ Toon afgevinkt ({{ verborgen_aantal }})
+                👁️ Thuis
             {% else %}
-                🛒 Winkelmodus
+                🛒 Winkel
             {% endif %}
         </a>
         {% if not verberg_klaar %}
@@ -318,13 +297,6 @@ HTML_TEMPLATE = """
     <div class="container">
         <!-- KOLOM 1: BOODSCHAPPENLIJST -->
         <div class="kolom">
-            <h2>
-                <span>🛒 Boodschappen</span>
-                {% if verberg_klaar and verborgen_boodschappen > 0 %}
-                <span class="afgevinkt-info">{{ verborgen_boodschappen }} in mandje</span>
-                {% endif %}
-            </h2>
-
             {% if verberg_klaar %}
                 <!-- WINKELMODUS: Alle kast-informatie verborgen, alleen nog te kopen producten -->
                 <form class="toevoegen" action="/toevoegen/boodschappen" method="POST" style="margin-bottom: 15px;">
@@ -385,23 +357,15 @@ HTML_TEMPLATE = """
                     <button type="button" id="btn-vorige-kast" class="kast-nav-btn" title="Vorige kast">◀ Vorige</button>
                     <div class="live-kast-midden">
                         <span class="kast-badge">🗄️ <span id="live-kast-naam">{{ actieve_kast }}</span></span>
-                        <span id="live-kast-status" class="kast-status">Inhoud van deze kast</span>
+                        <span id="live-kast-status" class="kast-status"></span>
                     </div>
                     <button type="button" id="btn-volgende-kast" class="kast-nav-btn" title="Volgende kast">Volgende ▶</button>
-                </div>
-
-                <div class="toon-alle-balk">
-                    <button type="button" id="btn-toon-alles" class="toon-alle-btn">📋 Toon alle kasten tegelijk</button>
                 </div>
 
                 <div id="kasten-inhoud-container">
                     {% for kast in kasten %}
                         {% set items = gegroepeerde_boodschappen.get(kast, []) %}
                         <div class="kast-sectie" data-kast="{{ kast }}">
-                            <h3 class="kast-kop">
-                                <span>🗄️ {{ kast }}</span>
-                                <span style="font-size: 12px; font-weight: normal;">({{ items | length }})</span>
-                            </h3>
                             {% if items %}
                             <ul>
                                 {% for item in items %}
@@ -482,11 +446,9 @@ HTML_TEMPLATE = """
         const liveKastStatus = document.getElementById('live-kast-status');
         const btnVorigeKast = document.getElementById('btn-vorige-kast');
         const btnVolgendeKast = document.getElementById('btn-volgende-kast');
-        const btnToonAlles = document.getElementById('btn-toon-alles');
         const kastSecties = document.querySelectorAll('.kast-sectie');
 
         let handmatigGekozen = false;
-        let toonAlles = sessionStorage.getItem('toonAlles') === '1';
 
         function slaActieveKastOp(kastNaam) {
             fetch('/set_actieve_kast', {
@@ -499,11 +461,7 @@ HTML_TEMPLATE = """
         function filterZichtbareKast() {
             const geselecteerdeKast = kastSelect.value;
             kastSecties.forEach(sectie => {
-                if (toonAlles || sectie.dataset.kast === geselecteerdeKast) {
-                    sectie.style.display = 'block';
-                } else {
-                    sectie.style.display = 'none';
-                }
+                sectie.style.display = (sectie.dataset.kast === geselecteerdeKast) ? 'block' : 'none';
             });
         }
 
@@ -515,30 +473,13 @@ HTML_TEMPLATE = """
             filterZichtbareKast();
         }
 
-        if (toonAlles) {
-            btnToonAlles.classList.add('actief');
-            btnToonAlles.textContent = '🗄️ Toon alleen gekozen kast';
-        }
-
         updateLiveKastWeergave("Inhoud van deze kast");
-
-        btnToonAlles.addEventListener('click', () => {
-            toonAlles = !toonAlles;
-            sessionStorage.setItem('toonAlles', toonAlles ? '1' : '0');
-            btnToonAlles.classList.toggle('actief', toonAlles);
-            btnToonAlles.textContent = toonAlles ? '🗄️ Toon alleen gekozen kast' : '📋 Toon alle kasten tegelijk';
-            filterZichtbareKast();
-        });
 
         btnVorigeKast.addEventListener('click', () => {
             const totaal = kastSelect.options.length;
             if (totaal === 0) return;
             kastSelect.selectedIndex = (kastSelect.selectedIndex - 1 + totaal) % totaal;
             handmatigGekozen = true;
-            toonAlles = false;
-            sessionStorage.setItem('toonAlles', '0');
-            btnToonAlles.classList.remove('actief');
-            btnToonAlles.textContent = '📋 Toon alle kasten tegelijk';
             slaActieveKastOp(kastSelect.value);
             updateLiveKastWeergave("Handmatig gekozen");
         });
@@ -548,10 +489,6 @@ HTML_TEMPLATE = """
             if (totaal === 0) return;
             kastSelect.selectedIndex = (kastSelect.selectedIndex + 1) % totaal;
             handmatigGekozen = true;
-            toonAlles = false;
-            sessionStorage.setItem('toonAlles', '0');
-            btnToonAlles.classList.remove('actief');
-            btnToonAlles.textContent = '📋 Toon alle kasten tegelijk';
             slaActieveKastOp(kastSelect.value);
             updateLiveKastWeergave("Handmatig gekozen");
         });
