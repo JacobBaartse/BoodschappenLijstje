@@ -595,7 +595,7 @@ def index():
 
     c.execute(
         "SELECT id, omschrijving, klaar, aantal, kast FROM items WHERE lijst = 'boodschappen'"
-        " ORDER BY klaar, id DESC"
+        " ORDER BY id DESC"
     )
     alle_boodschappen = c.fetchall()
 
