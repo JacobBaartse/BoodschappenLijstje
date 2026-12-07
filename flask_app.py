@@ -237,7 +237,7 @@ HTML_TEMPLATE = """
         ul { list-style: none; padding: 0; margin: 0; }
         li.item-rij { padding: 10px 5px; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
         li.item-rij:last-child { border-bottom: none; }
-        .item-tekst { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 0; }
+        .item-tekst { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
         .klaar { text-decoration: line-through; color: #999; }
         .aantal-knoppen { display: inline-flex; align-items: center; background: #e9ecef; border-radius: 14px; padding: 2px 4px; }
         .aantal-knoppen a { text-decoration: none; color: #333; font-weight: bold; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 15px; }
@@ -246,7 +246,8 @@ HTML_TEMPLATE = """
         .aantal-badge { background: #e9ecef; color: #495057; font-size: 13px; font-weight: bold; padding: 2px 8px; border-radius: 12px; }
         .klaar .aantal-knoppen, .klaar .aantal-badge { opacity: 0.5; }
         .acties { display: flex; align-items: center; white-space: nowrap; gap: 8px; }
-        .acties a { text-decoration: none; margin-left: 4px; font-weight: bold; font-size: 18px; }
+        .acties a, .direct-knop { text-decoration: none; font-weight: bold; font-size: 18px; }
+        .acties a { margin-left: 4px; }
         .kast-wissel-select { font-size: 12px; padding: 3px 5px; border: 1px solid #ddd; border-radius: 4px; color: #555; background: #f8f9fa; max-width: 30px; cursor: pointer; }
         .vink { color: #28a745; }
         .verwijder { color: #dc3545; }
@@ -298,7 +299,7 @@ HTML_TEMPLATE = """
         <!-- KOLOM 1: BOODSCHAPPENLIJST -->
         <div class="kolom">
             {% if verberg_klaar %}
-                <!-- WINKELMODUS: Alle kast-informatie verborgen, alleen nog te kopen producten -->
+                <!-- WINKELMODUS: Vinkje direct achter het product -->
                 <form class="toevoegen" action="/toevoegen/boodschappen" method="POST" style="margin-bottom: 15px;">
                     <input type="text" name="aantal" class="aantal-veld" placeholder="1">
                     <input type="text" name="omschrijving" class="omschrijving-veld" placeholder="Product toevoegen..." required autocomplete="off">
@@ -322,10 +323,7 @@ HTML_TEMPLATE = """
                                     {% endif %}
                                 {% endif %}
                                 <span>{{ item[1] }}</span>
-                            </div>
-                            <div class="acties">
-                                <a class="vink" href="/wissel/{{ item[0] }}" title="Afvinken">✓</a>
-                                <a class="verwijder" href="/verwijder/{{ item[0] }}" title="Verwijderen" onclick="return confirm('Weet je zeker dat je {{ item[1] | e }} wilt verwijderen?');">✕</a>
+                                <a class="vink direct-knop" href="/wissel/{{ item[0] }}" title="Afvinken">✓</a>
                             </div>
                         </li>
                         {% endfor %}
@@ -340,7 +338,7 @@ HTML_TEMPLATE = """
                     </div>
                 {% endif %}
             {% else %}
-                <!-- INVULMODUS: Invullen per kast met live weergave en vorige/volgende -->
+                <!-- INVULMODUS: Vinkje direct achter het product -->
                 <form class="toevoegen" action="/toevoegen/boodschappen" method="POST">
                     <input type="text" name="aantal" class="aantal-veld" placeholder="1">
                     <input type="text" id="product-input" name="omschrijving" class="omschrijving-veld" placeholder="Product..." required autocomplete="off">
@@ -383,6 +381,7 @@ HTML_TEMPLATE = """
                                             {% endif %}
                                         {% endif %}
                                         <span>{{ item[1] }}</span>
+                                        <a class="vink direct-knop" href="/wissel/{{ item[0] }}" title="Afvinken">{{ '↩' if item[2] else '✓' }}</a>
                                     </div>
                                     <div class="acties">
                                         <form action="/wijzig_kast/{{ item[0] }}" method="POST" style="margin: 0;">
@@ -392,7 +391,6 @@ HTML_TEMPLATE = """
                                                 {% endfor %}
                                             </select>
                                         </form>
-                                        <a class="vink" href="/wissel/{{ item[0] }}">{{ '↩' if item[2] else '✓' }}</a>
                                         <a class="verwijder" href="/verwijder/{{ item[0] }}" title="Verwijderen" onclick="return confirm('Weet je zeker dat je {{ item[1] | e }} wilt verwijderen?');">✕</a>
                                     </div>
                                 </li>
@@ -409,7 +407,7 @@ HTML_TEMPLATE = """
             {% endif %}
         </div>
 
-        <!-- KOLOM 2: TAKENLIJST -->
+        <!-- KOLOM 2: TAKENLIJST: Kruisje direct achter de taak -->
         <div class="kolom">
             <h2>
                 <span>📋 Takenlijst</span>
@@ -424,10 +422,9 @@ HTML_TEMPLATE = """
             <ul>
                 {% for item in taken %}
                 <li class="item-rij">
-                    <span class="{{ 'klaar' if item[2] else '' }}">{{ item[1] }}</span>
-                    <div class="acties">
-                        <a class="vink" href="/wissel/{{ item[0] }}">{{ '↩' if item[2] else '✓' }}</a>
-                        <a class="verwijder" href="/verwijder/{{ item[0] }}" title="Verwijderen" onclick="return confirm('Weet je zeker dat je deze taak wilt verwijderen?');">✕</a>
+                    <div class="item-tekst">
+                        <span class="{{ 'klaar' if item[2] else '' }}">{{ item[1] }}</span>
+                        <a class="verwijder direct-knop" href="/verwijder/{{ item[0] }}" title="Verwijderen" onclick="return confirm('Weet je zeker dat je deze taak wilt verwijderen?');">✕</a>
                     </div>
                 </li>
                 {% else %}
