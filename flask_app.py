@@ -473,7 +473,7 @@ HTML_TEMPLATE = """
             filterZichtbareKast();
         }
 
-        updateLiveKastWeergave("Inhoud van deze kast");
+        updateLiveKastWeergave("");
 
         btnVorigeKast.addEventListener('click', () => {
             const totaal = kastSelect.options.length;
@@ -481,7 +481,7 @@ HTML_TEMPLATE = """
             kastSelect.selectedIndex = (kastSelect.selectedIndex - 1 + totaal) % totaal;
             handmatigGekozen = true;
             slaActieveKastOp(kastSelect.value);
-            updateLiveKastWeergave("Handmatig gekozen");
+            updateLiveKastWeergave("");
         });
 
         btnVolgendeKast.addEventListener('click', () => {
@@ -490,13 +490,13 @@ HTML_TEMPLATE = """
             kastSelect.selectedIndex = (kastSelect.selectedIndex + 1) % totaal;
             handmatigGekozen = true;
             slaActieveKastOp(kastSelect.value);
-            updateLiveKastWeergave("Handmatig gekozen");
+            updateLiveKastWeergave("");
         });
 
         kastSelect.addEventListener('change', () => {
             handmatigGekozen = true;
             slaActieveKastOp(kastSelect.value);
-            updateLiveKastWeergave("Handmatig gekozen");
+            updateLiveKastWeergave("");
         });
 
         productInput.addEventListener('input', () => {
@@ -504,19 +504,19 @@ HTML_TEMPLATE = """
 
             if (naam === "") {
                 handmatigGekozen = false;
-                updateLiveKastWeergave("Inhoud van deze kast");
+                updateLiveKastWeergave("");
                 return;
             }
 
             if (handmatigGekozen) {
-                updateLiveKastWeergave("Handmatig gekozen");
+                updateLiveKastWeergave("");
                 return;
             }
 
             if (bekendeKasten[naam]) {
                 kastSelect.value = bekendeKasten[naam];
                 slaActieveKastOp(kastSelect.value);
-                updateLiveKastWeergave("Automatisch herkend ✨");
+                updateLiveKastWeergave("");
                 return;
             }
 
@@ -527,9 +527,9 @@ HTML_TEMPLATE = """
             if (mogelijkeMatch) {
                 kastSelect.value = bekendeKasten[mogelijkeMatch];
                 slaActieveKastOp(kastSelect.value);
-                updateLiveKastWeergave(`Herkend van "${mogelijkeMatch}" ✨`);
+                updateLiveKastWeergave("");
             } else {
-                updateLiveKastWeergave("Nieuw product (pas evt. kast aan)");
+                updateLiveKastWeergave("");
             }
         });
     </script>
