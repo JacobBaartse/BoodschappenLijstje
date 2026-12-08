@@ -531,6 +531,22 @@ HTML_TEMPLATE = """
         });
     </script>
     {% endif %}
+
+    <script>
+        // Herstel de scrollpositie zodra de pagina opnieuw geladen is
+        document.addEventListener("DOMContentLoaded", () => {
+            const opgeslagenScroll = sessionStorage.getItem("scrollPositie");
+            if (opgeslagenScroll) {
+                window.scrollTo(0, parseInt(opgeslagenScroll, 10));
+                sessionStorage.removeItem("scrollPositie");
+            }
+        });
+
+        // Sla de huidige scrollpositie op vlak voordat de pagina ververst
+        window.addEventListener("beforeunload", () => {
+            sessionStorage.setItem("scrollPositie", window.scrollY);
+        });
+    </script>
 </body>
 </html>
 """
