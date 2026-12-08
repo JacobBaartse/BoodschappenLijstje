@@ -3,7 +3,7 @@ from datetime import timedelta
 from functools import wraps
 import os
 import sqlite3
-from flask import Flask, redirect, render_template_string, request, session, url_for
+from flask import Flask, jsonify, redirect, render_template_string, request, session, url_for
 
 app = Flask(__name__)
 
@@ -166,13 +166,12 @@ HTML_TEMPLATE = f"""
         .volgorde-btn {{ text-decoration: none; background: #e9ecef; color: #333; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; font-size: 14px; font-weight: bold; }}
         .volgorde-btn:hover {{ background: #ced4da; }}
         .volgorde-btn.uit {{ opacity: 0.3; pointer-events: none; }}
-        .kast-verwijder-btn {{ text-decoration: none; color: #dc3545; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; font-size: 15px; font-weight: bold; margin-left: 6px; }}
+        .kast-verwijder-btn {{ text-decoration: none; color: #dc3545; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; margin-left: 6px; }}
         .kast-verwijder-btn:hover {{ background: #f8d7da; }}
         .kast-verwijder-placeholder {{ width: 28px; margin-left: 6px; display: inline-block; }}
         .container {{ display: flex; gap: 30px; flex-wrap: wrap; }}
         .kolom {{ flex: 1; min-width: 300px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); }}
         h2 {{ margin-top: 0; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }}
-        .afgevinkt-info {{ font-size: 13px; font-weight: normal; color: #6c757d; }}
         form.toevoegen {{ display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }}
         input[type="text"], select {{ padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 16px; min-width: 0; background: white; }}
         input.omschrijving-veld {{ flex: 1 1 100px; }}
@@ -226,17 +225,21 @@ HTML_TEMPLATE = f"""
         .item-tekst {{ display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }}
         .klaar .product-naam {{ text-decoration: line-through; color: #999; }}
         .aantal-knoppen {{ display: inline-flex; align-items: center; background: #e9ecef; border-radius: 14px; padding: 2px 4px; }}
-        .aantal-knoppen a {{ text-decoration: none; color: #333; font-weight: bold; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 15px; }}
-        .aantal-knoppen a:hover {{ background: #ced4da; }}
+        .aantal-knoppen button {{ background: transparent; border: none; color: #333; font-weight: bold; width: 22px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 15px; cursor: pointer; touch-action: manipulation; }}
+        .aantal-knoppen button:hover {{ background: #ced4da; }}
         .aantal-waarde {{ font-size: 13px; font-weight: bold; color: #495057; padding: 0 6px; min-width: 14px; text-align: center; }}
         .aantal-badge {{ background: #e9ecef; color: #495057; font-size: 13px; font-weight: bold; padding: 2px 8px; border-radius: 12px; }}
         .klaar .aantal-knoppen, .klaar .aantal-badge {{ opacity: 0.5; }}
         .acties {{ display: flex; align-items: center; white-space: nowrap; gap: 8px; }}
-        .acties a, .direct-knop {{ text-decoration: none; font-weight: bold; font-size: 18px; }}
         .acties a {{ margin-left: 4px; }}
+        .icoon-knop {{ text-decoration: none; border: none; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; line-height: 1; touch-action: manipulation; }}
+        .vink-knop {{ color: #28a745; background: #eaf7ed; }}
+        .vink-knop:hover {{ background: #d4edda; }}
+        .undo-knop {{ color: #6c757d; background: #e9ecef; }}
+        .undo-knop:hover {{ background: #dee2e6; color: #333; }}
+        .verwijder-knop {{ color: #dc3545; background: #fdf0f1; }}
+        .verwijder-knop:hover {{ background: #f8d7da; }}
         .kast-wissel-select {{ font-size: 12px; padding: 3px 5px; border: 1px solid #ddd; border-radius: 4px; color: #555; background: #f8f9fa; max-width: 30px; cursor: pointer; }}
-        .vink {{ color: #28a745; }}
-        .verwijder {{ color: #dc3545; }}
         .lege-kast-melding {{ color: #888; text-align: center; padding: 15px 5px; font-size: 14px; font-style: italic; }}
     </style>
 </head>
@@ -266,7 +269,9 @@ HTML_TEMPLATE = f"""
                     <a href="/kasten/verplaats/{{{{ k | urlencode }}}}/omhoog" class="volgorde-btn {{% if loop.first %}}uit{{% endif %}}" title="Omhoog">↑</a>
                     <a href="/kasten/verplaats/{{{{ k | urlencode }}}}/omlaag" class="volgorde-btn {{% if loop.last %}}uit{{% endif %}}" title="Omlaag">↓</a>
                     {{% if k != 'Overig' %}}
-                    <a href="/kasten/verwijder/{{{{ k | urlencode }}}}" class="kast-verwijder-btn" title="Verwijder kast (items gaan naar Overig)" onclick="return confirm('Kast {{{{ k | e }}}} verwijderen? Alle producten verhuizen naar Overig.');">✕</a>
+                    <a href="/kasten/verwijder/{{{{ k | urlencode }}}}" class="kast-verwijder-btn" title="Verwijder kast (items gaan naar Overig)" onclick="return confirm('Kast {{{{ k | e }}}} verwijderen? Alle producten verhuizen naar Overig.');">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    </a>
                     {{% else %}}
                     <span class="kast-verwijder-placeholder"></span>
                     {{% endif %}}
@@ -288,23 +293,25 @@ HTML_TEMPLATE = f"""
                 </form>
 
                 {{% if boodschappen_te_kopen %}}
-                    <ul>
+                    <ul id="winkel-lijst">
                         {{% for item in boodschappen_te_kopen %}}
                         <li class="item-rij">
                             <div class="item-tekst">
                                 {{% if item[3] %}}
                                     {{% if item[3].isdigit() %}}
                                         <span class="aantal-knoppen">
-                                            <a href="/aantal/{{{{ item[0] }}}}/min">−</a>
+                                            <button type="button" class="aantal-ajax" data-url="/aantal/{{{{ item[0] }}}}/min" title="Minder">−</button>
                                             <span class="aantal-waarde">{{{{ item[3] }}}}</span>
-                                            <a href="/aantal/{{{{ item[0] }}}}/plus">+</a>
+                                            <button type="button" class="aantal-ajax" data-url="/aantal/{{{{ item[0] }}}}/plus" title="Meer">+</button>
                                         </span>
                                     {{% else %}}
                                         <span class="aantal-badge">{{{{ item[3] }}}}</span>
                                     {{% endif %}}
                                 {{% endif %}}
                                 <span class="product-naam">{{{{ item[1] }}}}</span>
-                                <a class="vink direct-knop" href="/wissel/{{{{ item[0] }}}}" title="Afvinken">✓</a>
+                                <button type="button" class="icoon-knop vink-knop wissel-ajax" data-url="/wissel/{{{{ item[0] }}}}" title="Afvinken">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                                </button>
                             </div>
                         </li>
                         {{% endfor %}}
@@ -350,16 +357,24 @@ HTML_TEMPLATE = f"""
                                         {{% if item[3] %}}
                                             {{% if item[3].isdigit() %}}
                                                 <span class="aantal-knoppen">
-                                                    <a href="/aantal/{{{{ item[0] }}}}/min">−</a>
+                                                    <button type="button" class="aantal-ajax" data-url="/aantal/{{{{ item[0] }}}}/min" title="Minder">−</button>
                                                     <span class="aantal-waarde">{{{{ item[3] }}}}</span>
-                                                    <a href="/aantal/{{{{ item[0] }}}}/plus">+</a>
+                                                    <button type="button" class="aantal-ajax" data-url="/aantal/{{{{ item[0] }}}}/plus" title="Meer">+</button>
                                                 </span>
                                             {{% else %}}
                                                 <span class="aantal-badge">{{{{ item[3] }}}}</span>
                                             {{% endif %}}
                                         {{% endif %}}
                                         <span class="product-naam">{{{{ item[1] }}}}</span>
-                                        <a class="vink direct-knop" href="/wissel/{{{{ item[0] }}}}" title="Afvinken">{{{{ '↩' if item[2] else '✓' }}}}</a>
+                                        {{% if item[2] %}}
+                                        <button type="button" class="icoon-knop undo-knop wissel-ajax" data-url="/wissel/{{{{ item[0] }}}}" title="Terugzetten">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+                                        </button>
+                                        {{% else %}}
+                                        <button type="button" class="icoon-knop vink-knop wissel-ajax" data-url="/wissel/{{{{ item[0] }}}}" title="Afvinken">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                                        </button>
+                                        {{% endif %}}
                                     </div>
                                     <div class="acties">
                                         <form action="/wijzig_kast/{{{{ item[0] }}}}" method="POST" style="margin: 0;">
@@ -369,7 +384,9 @@ HTML_TEMPLATE = f"""
                                                 {{% endfor %}}
                                             </select>
                                         </form>
-                                        <a class="verwijder" href="/verwijder/{{{{ item[0] }}}}" title="Verwijderen" onclick="return confirm('Weet je zeker dat je {{{{ item[1] | e }}}} wilt verwijderen?');">✕</a>
+                                        <a class="icoon-knop verwijder-knop" href="/verwijder/{{{{ item[0] }}}}" title="Verwijderen" onclick="return confirm('Weet je zeker dat je {{{{ item[1] | e }}}} wilt verwijderen?');">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                                        </a>
                                     </div>
                                 </li>
                                 {{% endfor %}}
@@ -389,9 +406,6 @@ HTML_TEMPLATE = f"""
         <div class="kolom">
             <h2>
                 <span>📋 Takenlijst</span>
-                {{% if verberg_klaar and verborgen_taken > 0 %}}
-                <span class="afgevinkt-info">{{{{ verborgen_taken }}}} klaar</span>
-                {{% endif %}}
             </h2>
             <form class="toevoegen" action="/toevoegen/taken" method="POST">
                 <input type="text" name="omschrijving" class="omschrijving-veld" placeholder="Nieuwe taak..." required>
@@ -402,7 +416,9 @@ HTML_TEMPLATE = f"""
                 <li class="item-rij">
                     <div class="item-tekst">
                         <span>{{{{ item[1] }}}}</span>
-                        <a class="verwijder direct-knop" href="/verwijder/{{{{ item[0] }}}}" title="Verwijderen" onclick="return confirm('Weet je zeker dat je deze taak wilt verwijderen?');">✕</a>
+                        <a class="icoon-knop verwijder-knop" href="/verwijder/{{{{ item[0] }}}}" title="Verwijderen" onclick="return confirm('Weet je zeker dat je deze taak wilt verwijderen?');">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                        </a>
                     </div>
                 </li>
                 {{% else %}}
@@ -490,16 +506,65 @@ HTML_TEMPLATE = f"""
     {{% endif %}}
 
     <script>
-        document.addEventListener("DOMContentLoaded", () => {{
-            const opgeslagenScroll = sessionStorage.getItem("scrollPositie");
-            if (opgeslagenScroll) {{
-                window.scrollTo(0, parseInt(opgeslagenScroll, 10));
-                sessionStorage.removeItem("scrollPositie");
-            }}
-        }});
+        const isWinkelModus = {{{{ verberg_klaar | tojson }}}};
+        const VINK_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+        const UNDO_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>';
 
-        window.addEventListener("beforeunload", () => {{
-            sessionStorage.setItem("scrollPositie", window.scrollY);
+        document.addEventListener('click', async (e) => {{
+            const wisselKnop = e.target.closest('.wissel-ajax');
+            if (wisselKnop) {{
+                e.preventDefault();
+                const url = wisselKnop.dataset.url;
+                const rij = wisselKnop.closest('li.item-rij');
+                const itemTekst = rij.querySelector('.item-tekst');
+                const wasKlaar = itemTekst.classList.contains('klaar');
+                const wordtKlaar = !wasKlaar;
+
+                if (isWinkelModus && wordtKlaar) {{
+                    const ul = rij.parentElement;
+                    rij.remove();
+                    if (ul && ul.children.length === 0) {{
+                        const melding = document.createElement('div');
+                        melding.className = 'lege-kast-melding';
+                        melding.textContent = 'Alles voor de boodschappen is afgevinkt! 🎉';
+                        ul.replaceWith(melding);
+                    }}
+                }} else {{
+                    itemTekst.classList.toggle('klaar', wordtKlaar);
+                    if (wordtKlaar) {{
+                        wisselKnop.classList.remove('vink-knop');
+                        wisselKnop.classList.add('undo-knop');
+                        wisselKnop.title = 'Terugzetten';
+                        wisselKnop.innerHTML = UNDO_SVG;
+                    }} else {{
+                        wisselKnop.classList.remove('undo-knop');
+                        wisselKnop.classList.add('vink-knop');
+                        wisselKnop.title = 'Afvinken';
+                        wisselKnop.innerHTML = VINK_SVG;
+                    }}
+                }}
+
+                fetch(url, {{
+                    method: 'POST',
+                    headers: {{ 'X-Requested-With': 'XMLHttpRequest' }}
+                }}).catch(() => {{}});
+                return;
+            }}
+
+            const aantalKnop = e.target.closest('.aantal-ajax');
+            if (aantalKnop) {{
+                e.preventDefault();
+                const url = aantalKnop.dataset.url;
+                const waardeSpan = aantalKnop.parentElement.querySelector('.aantal-waarde');
+                const huidig = parseInt(waardeSpan.textContent, 10) || 1;
+                const nieuw = url.endsWith('/plus') ? huidig + 1 : Math.max(1, huidig - 1);
+                waardeSpan.textContent = nieuw;
+
+                fetch(url, {{
+                    method: 'POST',
+                    headers: {{ 'X-Requested-With': 'XMLHttpRequest' }}
+                }}).catch(() => {{}});
+            }}
         }});
     </script>
 </body>
@@ -684,9 +749,10 @@ def wijzig_kast(item_id):
     return redirect(url_for("index"))
 
 
-@app.route("/aantal/<int:item_id>/<actie>")
+@app.route("/aantal/<int:item_id>/<actie>", methods=["GET", "POST"])
 @login_vereist
 def aantal_wijzigen(item_id, actie):
+    nieuw = None
     with get_db() as conn:
         c = conn.cursor()
         c.execute("SELECT aantal, kast FROM items WHERE id = ?", (item_id,))
@@ -698,20 +764,27 @@ def aantal_wijzigen(item_id, actie):
             nieuw = huidig + 1 if actie == "plus" else max(1, huidig - 1) if actie == "min" else huidig
             c.execute("UPDATE items SET aantal = ? WHERE id = ?", (str(nieuw), item_id))
             conn.commit()
+    if request.method == "POST" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return jsonify({"ok": True, "aantal": str(nieuw) if nieuw is not None else None})
     return redirect(url_for("index"))
 
 
-@app.route("/wissel/<int:item_id>")
+@app.route("/wissel/<int:item_id>", methods=["GET", "POST"])
 @login_vereist
 def wissel(item_id):
+    nieuwe_status = 0
     with get_db() as conn:
         c = conn.cursor()
-        c.execute("SELECT lijst, kast FROM items WHERE id = ?", (item_id,))
+        c.execute("SELECT lijst, kast, klaar FROM items WHERE id = ?", (item_id,))
         rij = c.fetchone()
-        if rij and rij[0] == "boodschappen" and rij[1]:
-            session["actieve_kast"] = rij[1]
-        c.execute("UPDATE items SET klaar = 1 - klaar WHERE id = ?", (item_id,))
-        conn.commit()
+        if rij:
+            if rij[0] == "boodschappen" and rij[1]:
+                session["actieve_kast"] = rij[1]
+            nieuwe_status = 1 - rij[2]
+            c.execute("UPDATE items SET klaar = ? WHERE id = ?", (nieuwe_status, item_id))
+            conn.commit()
+    if request.method == "POST" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return jsonify({"ok": True, "klaar": nieuwe_status})
     return redirect(url_for("index"))
 
 
