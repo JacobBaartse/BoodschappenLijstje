@@ -231,7 +231,7 @@ HTML_TEMPLATE = f"""
         .aantal-badge {{ background: #e9ecef; color: #495057; font-size: 13px; font-weight: bold; padding: 2px 8px; border-radius: 12px; }}
         .klaar .aantal-knoppen, .klaar .aantal-badge {{ opacity: 0.5; }}
         .acties {{ display: flex; align-items: center; white-space: nowrap; gap: 8px; }}
-        .acties a {{ margin-left: 4px; }}
+        .acties .icoon-knop {{ margin-left: 4px; }}
         .icoon-knop {{ text-decoration: none; border: none; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; line-height: 1; touch-action: manipulation; }}
         .vink-knop {{ color: #28a745; background: #eaf7ed; }}
         .vink-knop:hover {{ background: #d4edda; }}
@@ -286,7 +286,7 @@ HTML_TEMPLATE = f"""
         <!-- KOLOM 1: BOODSCHAPPENLIJST -->
         <div class="kolom">
             {{% if verberg_klaar %}}
-                <form class="toevoegen" action="/toevoegen/boodschappen" method="POST" style="margin-bottom: 15px;">
+                <form class="toevoegen toevoegen-ajax" data-lijst="boodschappen" action="/toevoegen/boodschappen" method="POST" style="margin-bottom: 15px;">
                     <input type="text" name="aantal" class="aantal-veld" placeholder="1">
                     <input type="text" name="omschrijving" class="omschrijving-veld" placeholder="Product toevoegen..." required autocomplete="off">
                     <button type="submit" class="btn-boodschappen">+</button>
@@ -317,7 +317,7 @@ HTML_TEMPLATE = f"""
                         {{% endfor %}}
                     </ul>
                 {{% else %}}
-                    <div class="lege-kast-melding">
+                    <div id="winkel-lege-melding" class="lege-kast-melding">
                         {{% if verborgen_boodschappen > 0 %}}
                             Alles voor de boodschappen is afgevinkt! 🎉
                         {{% else %}}
@@ -326,7 +326,7 @@ HTML_TEMPLATE = f"""
                     </div>
                 {{% endif %}}
             {{% else %}}
-                <form class="toevoegen" action="/toevoegen/boodschappen" method="POST">
+                <form class="toevoegen toevoegen-ajax" data-lijst="boodschappen" action="/toevoegen/boodschappen" method="POST">
                     <input type="text" name="aantal" class="aantal-veld" placeholder="1">
                     <input type="text" id="product-input" name="omschrijving" class="omschrijving-veld" placeholder="Product..." required autocomplete="off">
                     <select id="kast-select" name="kast" class="kast-veld">
@@ -384,9 +384,9 @@ HTML_TEMPLATE = f"""
                                                 {{% endfor %}}
                                             </select>
                                         </form>
-                                        <a class="icoon-knop verwijder-knop" href="/verwijder/{{{{ item[0] }}}}" title="Verwijderen" onclick="return confirm('Weet je zeker dat je {{{{ item[1] | e }}}} wilt verwijderen?');">
+                                        <button type="button" class="icoon-knop verwijder-knop verwijder-ajax" data-url="/verwijder/{{{{ item[0] }}}}" data-confirm="Weet je zeker dat je {{{{ item[1] | e }}}} wilt verwijderen?" title="Verwijderen">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-                                        </a>
+                                        </button>
                                     </div>
                                 </li>
                                 {{% endfor %}}
@@ -407,22 +407,22 @@ HTML_TEMPLATE = f"""
             <h2>
                 <span>📋 Takenlijst</span>
             </h2>
-            <form class="toevoegen" action="/toevoegen/taken" method="POST">
-                <input type="text" name="omschrijving" class="omschrijving-veld" placeholder="Nieuwe taak..." required>
+            <form class="toevoegen toevoegen-ajax" data-lijst="taken" action="/toevoegen/taken" method="POST">
+                <input type="text" name="omschrijving" class="omschrijving-veld" placeholder="Nieuwe taak..." required autocomplete="off">
                 <button type="submit" class="btn-taken">+</button>
             </form>
-            <ul>
+            <ul id="taken-lijst">
                 {{% for item in taken %}}
                 <li class="item-rij">
                     <div class="item-tekst">
                         <span>{{{{ item[1] }}}}</span>
-                        <a class="icoon-knop verwijder-knop" href="/verwijder/{{{{ item[0] }}}}" title="Verwijderen" onclick="return confirm('Weet je zeker dat je deze taak wilt verwijderen?');">
+                        <button type="button" class="icoon-knop verwijder-knop verwijder-ajax" data-url="/verwijder/{{{{ item[0] }}}}" data-confirm="Weet je zeker dat je deze taak wilt verwijderen?" title="Verwijderen">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-                        </a>
+                        </button>
                     </div>
                 </li>
                 {{% else %}}
-                <li class="item-rij" style="color: #888; justify-content: center;">Geen openstaande taken!</li>
+                <li class="item-rij lege-taken-rij" style="color: #888; justify-content: center;">Geen openstaande taken!</li>
                 {{% endfor %}}
             </ul>
         </div>
@@ -507,10 +507,203 @@ HTML_TEMPLATE = f"""
 
     <script>
         const isWinkelModus = {{{{ verberg_klaar | tojson }}}};
+        const alleKasten = {{{{ kasten | tojson }}}};
         const VINK_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
         const UNDO_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>';
+        const VERWIJDER_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 
-        document.addEventListener('click', async (e) => {{
+        function maakAantalElement(id, aantal) {{
+            if (!aantal) return null;
+            if (/^\d+$/.test(aantal)) {{
+                const span = document.createElement('span');
+                span.className = 'aantal-knoppen';
+
+                const minBtn = document.createElement('button');
+                minBtn.type = 'button';
+                minBtn.className = 'aantal-ajax';
+                minBtn.dataset.url = `/aantal/${{id}}/min`;
+                minBtn.title = 'Minder';
+                minBtn.textContent = '−';
+
+                const valSpan = document.createElement('span');
+                valSpan.className = 'aantal-waarde';
+                valSpan.textContent = aantal;
+
+                const plusBtn = document.createElement('button');
+                plusBtn.type = 'button';
+                plusBtn.className = 'aantal-ajax';
+                plusBtn.dataset.url = `/aantal/${{id}}/plus`;
+                plusBtn.title = 'Meer';
+                plusBtn.textContent = '+';
+
+                span.append(minBtn, valSpan, plusBtn);
+                return span;
+            }}
+            const badge = document.createElement('span');
+            badge.className = 'aantal-badge';
+            badge.textContent = aantal;
+            return badge;
+        }}
+
+        function maakBoodschapRij(item, metActies) {{
+            const li = document.createElement('li');
+            li.className = 'item-rij';
+
+            const tekstDiv = document.createElement('div');
+            tekstDiv.className = 'item-tekst';
+
+            const aantalEl = maakAantalElement(item.id, item.aantal);
+            if (aantalEl) tekstDiv.appendChild(aantalEl);
+
+            const naamSpan = document.createElement('span');
+            naamSpan.className = 'product-naam';
+            naamSpan.textContent = item.omschrijving;
+
+            const vinkBtn = document.createElement('button');
+            vinkBtn.type = 'button';
+            vinkBtn.className = 'icoon-knop vink-knop wissel-ajax';
+            vinkBtn.dataset.url = `/wissel/${{item.id}}`;
+            vinkBtn.title = 'Afvinken';
+            vinkBtn.innerHTML = VINK_SVG;
+
+            tekstDiv.append(naamSpan, vinkBtn);
+            li.appendChild(tekstDiv);
+
+            if (metActies) {{
+                const actiesDiv = document.createElement('div');
+                actiesDiv.className = 'acties';
+
+                const form = document.createElement('form');
+                form.action = `/wijzig_kast/${{item.id}}`;
+                form.method = 'POST';
+                form.style.margin = '0';
+
+                const select = document.createElement('select');
+                select.name = 'nieuwe_kast';
+                select.className = 'kast-wissel-select';
+                select.title = 'Verplaats naar andere kast';
+                select.addEventListener('change', () => form.submit());
+
+                alleKasten.forEach(k => {{
+                    const opt = document.createElement('option');
+                    opt.value = k;
+                    opt.textContent = k;
+                    if (k === item.kast) opt.selected = true;
+                    select.appendChild(opt);
+                }});
+                form.appendChild(select);
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'icoon-knop verwijder-knop verwijder-ajax';
+                delBtn.dataset.url = `/verwijder/${{item.id}}`;
+                delBtn.dataset.confirm = `Weet je zeker dat je ${{item.omschrijving}} wilt verwijderen?`;
+                delBtn.title = 'Verwijderen';
+                delBtn.innerHTML = VERWIJDER_SVG;
+
+                actiesDiv.append(form, delBtn);
+                li.appendChild(actiesDiv);
+            }}
+            return li;
+        }}
+
+        function maakTaakRij(item) {{
+            const li = document.createElement('li');
+            li.className = 'item-rij';
+
+            const tekstDiv = document.createElement('div');
+            tekstDiv.className = 'item-tekst';
+
+            const naamSpan = document.createElement('span');
+            naamSpan.textContent = item.omschrijving;
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'icoon-knop verwijder-knop verwijder-ajax';
+            delBtn.dataset.url = `/verwijder/${{item.id}}`;
+            delBtn.dataset.confirm = 'Weet je zeker dat je deze taak wilt verwijderen?';
+            delBtn.title = 'Verwijderen';
+            delBtn.innerHTML = VERWIJDER_SVG;
+
+            tekstDiv.append(naamSpan, delBtn);
+            li.appendChild(tekstDiv);
+            return li;
+        }}
+
+        document.addEventListener('submit', async (e) => {{
+            const form = e.target.closest('form.toevoegen-ajax');
+            if (!form) return;
+            e.preventDefault();
+
+            const formData = new FormData(form);
+            const omschrijving = (formData.get('omschrijving') || '').trim();
+            if (!omschrijving) return;
+
+            try {{
+                const res = await fetch(form.action, {{
+                    method: 'POST',
+                    body: formData,
+                    headers: {{ 'X-Requested-With': 'XMLHttpRequest' }}
+                }});
+                if (!res.ok) {{
+                    form.submit();
+                    return;
+                }}
+                const data = await res.json();
+                if (!data.ok || !data.item) return;
+
+                if (form.dataset.lijst === 'taken') {{
+                    const takenLijst = document.getElementById('taken-lijst');
+                    const legeRij = takenLijst.querySelector('.lege-taken-rij');
+                    if (legeRij) legeRij.remove();
+                    takenLijst.prepend(maakTaakRij(data.item));
+                }} else if (isWinkelModus) {{
+                    let winkelLijst = document.getElementById('winkel-lijst');
+                    if (!winkelLijst) {{
+                        winkelLijst = document.createElement('ul');
+                        winkelLijst.id = 'winkel-lijst';
+                        const melding = form.parentElement.querySelector('.lege-kast-melding');
+                        if (melding) {{
+                            melding.replaceWith(winkelLijst);
+                        }} else {{
+                            form.parentElement.appendChild(winkelLijst);
+                        }}
+                    }}
+                    winkelLijst.prepend(maakBoodschapRij(data.item, false));
+                }} else {{
+                    const sectie = Array.from(document.querySelectorAll('.kast-sectie'))
+                        .find(s => s.dataset.kast === data.item.kast);
+                    if (sectie) {{
+                        let ul = sectie.querySelector('ul');
+                        if (!ul) {{
+                            ul = document.createElement('ul');
+                            const melding = sectie.querySelector('.lege-kast-melding');
+                            if (melding) {{
+                                melding.replaceWith(ul);
+                            }} else {{
+                                sectie.appendChild(ul);
+                            }}
+                        }}
+                        ul.prepend(maakBoodschapRij(data.item, true));
+                    }}
+                    if (typeof bekendeKasten !== 'undefined' && data.item.kast) {{
+                        bekendeKasten[data.item.omschrijving.toLowerCase()] = data.item.kast;
+                    }}
+                    if (typeof handmatigGekozen !== 'undefined') {{
+                        handmatigGekozen = false;
+                    }}
+                }}
+
+                const omschrInput = form.querySelector('input[name="omschrijving"]');
+                const aantalInput = form.querySelector('input[name="aantal"]');
+                if (omschrInput) omschrInput.value = '';
+                if (aantalInput) aantalInput.value = '';
+            }} catch {{
+                form.submit();
+            }}
+        }});
+
+        document.addEventListener('click', (e) => {{
             const wisselKnop = e.target.closest('.wissel-ajax');
             if (wisselKnop) {{
                 e.preventDefault();
@@ -559,6 +752,41 @@ HTML_TEMPLATE = f"""
                 const huidig = parseInt(waardeSpan.textContent, 10) || 1;
                 const nieuw = url.endsWith('/plus') ? huidig + 1 : Math.max(1, huidig - 1);
                 waardeSpan.textContent = nieuw;
+
+                fetch(url, {{
+                    method: 'POST',
+                    headers: {{ 'X-Requested-With': 'XMLHttpRequest' }}
+                }}).catch(() => {{}});
+                return;
+            }}
+
+            const verwijderKnop = e.target.closest('.verwijder-ajax');
+            if (verwijderKnop) {{
+                e.preventDefault();
+                const bericht = verwijderKnop.dataset.confirm;
+                if (bericht && !confirm(bericht)) return;
+
+                const url = verwijderKnop.dataset.url;
+                const rij = verwijderKnop.closest('li.item-rij');
+                const ul = rij.parentElement;
+                rij.remove();
+
+                if (ul && ul.children.length === 0) {{
+                    if (ul.id === 'taken-lijst') {{
+                        const legeRij = document.createElement('li');
+                        legeRij.className = 'item-rij lege-taken-rij';
+                        legeRij.style.cssText = 'color: #888; justify-content: center;';
+                        legeRij.textContent = 'Geen openstaande taken!';
+                        ul.appendChild(legeRij);
+                    }} else {{
+                        const sectie = ul.closest('.kast-sectie');
+                        const kastNaam = sectie ? sectie.dataset.kast : 'deze kast';
+                        const melding = document.createElement('div');
+                        melding.className = 'lege-kast-melding';
+                        melding.textContent = `Nog niets in ${{kastNaam}}. Typ hierboven om iets toe te voegen!`;
+                        ul.replaceWith(melding);
+                    }}
+                }}
 
                 fetch(url, {{
                     method: 'POST',
@@ -702,6 +930,7 @@ def kast_verwijderen(naam):
 @login_vereist
 def toevoegen(lijst):
     omschrijving = request.form.get("omschrijving", "").strip()
+    nieuw_item = None
     if omschrijving and lijst in ("taken", "boodschappen"):
         with get_db() as conn:
             c = conn.cursor()
@@ -726,7 +955,15 @@ def toevoegen(lijst):
                 "INSERT INTO items (lijst, omschrijving, aantal, kast) VALUES (?, ?, ?, ?)",
                 (lijst, omschrijving, aantal, kast),
             )
+            nieuw_item = {
+                "id": c.lastrowid,
+                "omschrijving": omschrijving,
+                "aantal": aantal,
+                "kast": kast,
+            }
             conn.commit()
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return jsonify({"ok": True, "item": nieuw_item})
     return redirect(url_for("index"))
 
 
@@ -788,7 +1025,7 @@ def wissel(item_id):
     return redirect(url_for("index"))
 
 
-@app.route("/verwijder/<int:item_id>")
+@app.route("/verwijder/<int:item_id>", methods=["GET", "POST"])
 @login_vereist
 def verwijder(item_id):
     with get_db() as conn:
@@ -799,6 +1036,8 @@ def verwijder(item_id):
             session["actieve_kast"] = rij[1]
         c.execute("DELETE FROM items WHERE id = ?", (item_id,))
         conn.commit()
+    if request.method == "POST" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return jsonify({"ok": True})
     return redirect(url_for("index"))
 
 
