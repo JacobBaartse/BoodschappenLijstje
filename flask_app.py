@@ -224,7 +224,7 @@ HTML_TEMPLATE = f"""
         li.item-rij {{ padding: 10px 5px; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }}
         li.item-rij:last-child {{ border-bottom: none; }}
         .item-tekst {{ display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }}
-        .klaar {{ text-decoration: line-through; color: #999; }}
+        .klaar .product-naam {{ text-decoration: line-through; color: #999; }}
         .aantal-knoppen {{ display: inline-flex; align-items: center; background: #e9ecef; border-radius: 14px; padding: 2px 4px; }}
         .aantal-knoppen a {{ text-decoration: none; color: #333; font-weight: bold; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 15px; }}
         .aantal-knoppen a:hover {{ background: #ced4da; }}
@@ -303,7 +303,7 @@ HTML_TEMPLATE = f"""
                                         <span class="aantal-badge">{{{{ item[3] }}}}</span>
                                     {{% endif %}}
                                 {{% endif %}}
-                                <span>{{{{ item[1] }}}}</span>
+                                <span class="product-naam">{{{{ item[1] }}}}</span>
                                 <a class="vink direct-knop" href="/wissel/{{{{ item[0] }}}}" title="Afvinken">✓</a>
                             </div>
                         </li>
@@ -358,7 +358,7 @@ HTML_TEMPLATE = f"""
                                                 <span class="aantal-badge">{{{{ item[3] }}}}</span>
                                             {{% endif %}}
                                         {{% endif %}}
-                                        <span>{{{{ item[1] }}}}</span>
+                                        <span class="product-naam">{{{{ item[1] }}}}</span>
                                         <a class="vink direct-knop" href="/wissel/{{{{ item[0] }}}}" title="Afvinken">{{{{ '↩' if item[2] else '✓' }}}}</a>
                                     </div>
                                     <div class="acties">
