@@ -148,6 +148,7 @@ HTML_TEMPLATE = f"""
     {PWA_HEAD}
     <title>Boodschappen & Taken</title>
     <style>
+        html, body {{ overflow-anchor: none; }}
         body {{ font-family: sans-serif; max-width: 900px; margin: 20px auto; padding: 0 20px; background-color: #f4f6f8; }}
         .top-bar {{ display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }}
         .top-knop {{ color: #555; text-decoration: none; font-size: 14px; background: #e2e6ea; padding: 6px 12px; border-radius: 4px; border: none; cursor: pointer; font-family: sans-serif; display: inline-flex; align-items: center; gap: 5px; }}
@@ -409,7 +410,7 @@ HTML_TEMPLATE = f"""
             </h2>
             <form class="toevoegen toevoegen-ajax" data-lijst="taken" action="/toevoegen/taken" method="POST">
                 <input type="text" name="omschrijving" class="omschrijving-veld" placeholder="Nieuwe taak..." required autocomplete="off">
-                <button type="submit" class="btn-taken">+</button>
+                <button type="button" class="btn-taken toevoegen-knop">+</button>
             </form>
             <ul id="taken-lijst">
                 {{% for item in taken %}}
@@ -514,7 +515,7 @@ HTML_TEMPLATE = f"""
 
         function maakAantalElement(id, aantal) {{
             if (!aantal) return null;
-            if (/^\d+$/.test(aantal)) {{
+            if (/^[0-9]+$/.test(aantal)) {{
                 const span = document.createElement('span');
                 span.className = 'aantal-knoppen';
 
@@ -630,80 +631,126 @@ HTML_TEMPLATE = f"""
             return li;
         }}
 
-        document.addEventListener('submit', async (e) => {{
-            const form = e.target.closest('form.toevoegen-ajax');
-            if (!form) return;
-            e.preventDefault();
+        async function verstuurToevoegenForm(form) {{
+            const omschrInput = form.querySelector('input[name="omschrijving"]');
+            const aantalInput = form.querySelector('input[name="aantal"]');
+            const kastInput = form.querySelector('select[name="kast"]');
 
-            const formData = new FormData(form);
-            const omschrijving = (formData.get('omschrijving') || '').trim();
+            const omschrijving = (omschrInput ? omschrInput.value : '').trim();
             if (!omschrijving) return;
+
+            const aantal = aantalInput ? (aantalInput.value.trim() || '1') : null;
+            const kast = kastInput ? kastInput.value : 'Overig';
+            const payload = {{
+                omschrijving: omschrijving,
+                aantal: aantalInput ? aantalInput.value.trim() : '',
+                kast: kastInput ? kastInput.value : ''
+            }};
+
+            const scrollY = window.scrollY;
+            if (omschrInput) {{
+                omschrInput.blur();
+                omschrInput.value = '';
+            }}
+            if (aantalInput) {{
+                aantalInput.blur();
+                aantalInput.value = '';
+            }}
+
+            const tijdelijkItem = {{
+                id: 'tmp-' + Date.now(),
+                omschrijving: omschrijving,
+                aantal: aantal,
+                kast: kast
+            }};
+
+            let gemaakteRij = null;
+            if (form.dataset.lijst === 'taken') {{
+                const takenLijst = document.getElementById('taken-lijst');
+                const legeRij = takenLijst.querySelector('.lege-taken-rij');
+                if (legeRij) legeRij.remove();
+                gemaakteRij = maakTaakRij(tijdelijkItem);
+                takenLijst.prepend(gemaakteRij);
+            }} else if (isWinkelModus) {{
+                let winkelLijst = document.getElementById('winkel-lijst');
+                if (!winkelLijst) {{
+                    winkelLijst = document.createElement('ul');
+                    winkelLijst.id = 'winkel-lijst';
+                    const melding = form.parentElement.querySelector('.lege-kast-melding');
+                    if (melding) {{
+                        melding.replaceWith(winkelLijst);
+                    }} else {{
+                        form.parentElement.appendChild(winkelLijst);
+                    }}
+                }}
+                gemaakteRij = maakBoodschapRij(tijdelijkItem, false);
+                winkelLijst.prepend(gemaakteRij);
+            }} else {{
+                const sectie = Array.from(document.querySelectorAll('.kast-sectie'))
+                    .find(s => s.dataset.kast === kast);
+                if (sectie) {{
+                    let ul = sectie.querySelector('ul');
+                    if (!ul) {{
+                        ul = document.createElement('ul');
+                        const melding = sectie.querySelector('.lege-kast-melding');
+                        if (melding) {{
+                            melding.replaceWith(ul);
+                        }} else {{
+                            sectie.appendChild(ul);
+                        }}
+                    }}
+                    gemaakteRij = maakBoodschapRij(tijdelijkItem, true);
+                    ul.prepend(gemaakteRij);
+                }}
+                if (typeof bekendeKasten !== 'undefined' && kast) {{
+                    bekendeKasten[omschrijving.toLowerCase()] = kast;
+                }}
+                if (typeof handmatigGekozen !== 'undefined') {{
+                    handmatigGekozen = false;
+                }}
+            }}
+
+            requestAnimationFrame(() => {{
+                window.scrollTo(0, scrollY);
+            }});
 
             try {{
                 const res = await fetch(form.action, {{
                     method: 'POST',
-                    body: formData,
-                    headers: {{ 'X-Requested-With': 'XMLHttpRequest' }}
+                    credentials: 'same-origin',
+                    headers: {{
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }},
+                    body: JSON.stringify(payload)
                 }});
-                if (!res.ok) {{
-                    form.submit();
-                    return;
-                }}
+                if (!res.ok) return;
                 const data = await res.json();
-                if (!data.ok || !data.item) return;
-
-                if (form.dataset.lijst === 'taken') {{
-                    const takenLijst = document.getElementById('taken-lijst');
-                    const legeRij = takenLijst.querySelector('.lege-taken-rij');
-                    if (legeRij) legeRij.remove();
-                    takenLijst.prepend(maakTaakRij(data.item));
-                }} else if (isWinkelModus) {{
-                    let winkelLijst = document.getElementById('winkel-lijst');
-                    if (!winkelLijst) {{
-                        winkelLijst = document.createElement('ul');
-                        winkelLijst.id = 'winkel-lijst';
-                        const melding = form.parentElement.querySelector('.lege-kast-melding');
-                        if (melding) {{
-                            melding.replaceWith(winkelLijst);
-                        }} else {{
-                            form.parentElement.appendChild(winkelLijst);
-                        }}
-                    }}
-                    winkelLijst.prepend(maakBoodschapRij(data.item, false));
-                }} else {{
-                    const sectie = Array.from(document.querySelectorAll('.kast-sectie'))
-                        .find(s => s.dataset.kast === data.item.kast);
-                    if (sectie) {{
-                        let ul = sectie.querySelector('ul');
-                        if (!ul) {{
-                            ul = document.createElement('ul');
-                            const melding = sectie.querySelector('.lege-kast-melding');
-                            if (melding) {{
-                                melding.replaceWith(ul);
-                            }} else {{
-                                sectie.appendChild(ul);
-                            }}
-                        }}
-                        ul.prepend(maakBoodschapRij(data.item, true));
-                    }}
-                    if (typeof bekendeKasten !== 'undefined' && data.item.kast) {{
-                        bekendeKasten[data.item.omschrijving.toLowerCase()] = data.item.kast;
-                    }}
-                    if (typeof handmatigGekozen !== 'undefined') {{
-                        handmatigGekozen = false;
-                    }}
+                if (data.ok && data.item && gemaakteRij) {{
+                    const echteRij = form.dataset.lijst === 'taken'
+                        ? maakTaakRij(data.item)
+                        : maakBoodschapRij(data.item, !isWinkelModus);
+                    gemaakteRij.replaceWith(echteRij);
                 }}
+            }} catch {{}}
+        }}
 
-                const omschrInput = form.querySelector('input[name="omschrijving"]');
-                const aantalInput = form.querySelector('input[name="aantal"]');
-                if (omschrInput) omschrInput.value = '';
-                if (aantalInput) aantalInput.value = '';
-            }} catch {{
-                form.submit();
-            }}
+        document.addEventListener('submit', (e) => {{
+            const form = e.target.closest('form.toevoegen-ajax');
+            if (!form) return;
+            e.preventDefault();
+            verstuurToevoegenForm(form);
         }});
 
         document.addEventListener('click', (e) => {{
+            const toevoegKnop = e.target.closest('.toevoegen-knop');
+            if (toevoegKnop) {{
+                e.preventDefault();
+                const form = toevoegKnop.closest('form.toevoegen-ajax');
+                if (form) verstuurToevoegenForm(form);
+                return;
+            }}
+
             const wisselKnop = e.target.closest('.wissel-ajax');
             if (wisselKnop) {{
                 e.preventDefault();
@@ -739,6 +786,7 @@ HTML_TEMPLATE = f"""
 
                 fetch(url, {{
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: {{ 'X-Requested-With': 'XMLHttpRequest' }}
                 }}).catch(() => {{}});
                 return;
@@ -755,6 +803,7 @@ HTML_TEMPLATE = f"""
 
                 fetch(url, {{
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: {{ 'X-Requested-With': 'XMLHttpRequest' }}
                 }}).catch(() => {{}});
                 return;
@@ -790,6 +839,7 @@ HTML_TEMPLATE = f"""
 
                 fetch(url, {{
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: {{ 'X-Requested-With': 'XMLHttpRequest' }}
                 }}).catch(() => {{}});
             }}
@@ -929,14 +979,16 @@ def kast_verwijderen(naam):
 @app.route("/toevoegen/<lijst>", methods=["POST"])
 @login_vereist
 def toevoegen(lijst):
-    omschrijving = request.form.get("omschrijving", "").strip()
+    data = request.get_json(silent=True) or {}
+    omschrijving = (data.get("omschrijving") if data else request.form.get("omschrijving", "")).strip()
     nieuw_item = None
     if omschrijving and lijst in ("taken", "boodschappen"):
         with get_db() as conn:
             c = conn.cursor()
             if lijst == "boodschappen":
-                aantal = request.form.get("aantal", "").strip() or "1"
-                form_kast = request.form.get("kast")
+                ruw_aantal = data.get("aantal", "") if data else request.form.get("aantal", "")
+                aantal = ruw_aantal.strip() or "1"
+                form_kast = data.get("kast") if data else request.form.get("kast")
                 if form_kast:
                     kast = form_kast
                     session["actieve_kast"] = kast
@@ -962,7 +1014,7 @@ def toevoegen(lijst):
                 "kast": kast,
             }
             conn.commit()
-    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+    if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return jsonify({"ok": True, "item": nieuw_item})
     return redirect(url_for("index"))
 
