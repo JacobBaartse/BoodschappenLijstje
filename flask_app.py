@@ -43,7 +43,8 @@ def init_db():
                 omschrijving TEXT NOT NULL,
                 aantal TEXT DEFAULT '1',
                 kast TEXT DEFAULT 'Overig',
-                klaar INTEGER DEFAULT 0
+                klaar INTEGER DEFAULT 0,
+                volgorde INTEGER DEFAULT 0
             )
         """)
         c.execute("""
@@ -62,9 +63,12 @@ def init_db():
         for kolom_sql in (
             "ALTER TABLE items ADD COLUMN aantal TEXT DEFAULT '1'",
             "ALTER TABLE items ADD COLUMN kast TEXT DEFAULT 'Overig'",
+            "ALTER TABLE items ADD COLUMN volgorde INTEGER DEFAULT 0",
         ):
             try:
                 c.execute(kolom_sql)
+                if "volgorde" in kolom_sql:
+                    c.execute("UPDATE items SET volgorde = id WHERE volgorde = 0")
             except sqlite3.OperationalError:
                 pass
 
@@ -242,6 +246,28 @@ HTML_TEMPLATE = f"""
         .verwijder-knop:hover {{ background: #f8d7da; }}
         .kast-wissel-select {{ font-size: 12px; padding: 3px 5px; border: 1px solid #ddd; border-radius: 4px; color: #555; background: #f8f9fa; max-width: 30px; cursor: pointer; }}
         .lege-kast-melding {{ color: #888; text-align: center; padding: 15px 5px; font-size: 14px; font-style: italic; }}
+        .taak-volgorde-btn {{
+            background: #e9ecef;
+            color: #333;
+            border: none;
+            width: 26px;
+            height: 26px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            touch-action: manipulation;
+        }}
+        .taak-volgorde-btn:hover {{ background: #ced4da; }}
+        #taken-lijst li:first-child .taak-omhoog,
+        #taken-lijst li:last-child .taak-omlaag {{
+            opacity: 0.3;
+            pointer-events: none;
+        }}
     </style>
 </head>
 <body>
@@ -347,8 +373,9 @@ HTML_TEMPLATE = f"""
                 </div>
 
                 <div id="kasten-inhoud-container">
+                    {{% set kasten_dict = gegroepeerde_boodschappen | default({{}}) %}}
                     {{% for kast in kasten %}}
-                        {{% set items = gegroepeerde_boodschappen.get(kast, []) %}}
+                        {{% set items = kasten_dict.get(kast, []) %}}
                         <div class="kast-sectie" data-kast="{{{{ kast }}}}">
                             {{% if items %}}
                             <ul>
@@ -417,6 +444,10 @@ HTML_TEMPLATE = f"""
                 <li class="item-rij">
                     <div class="item-tekst">
                         <span>{{{{ item[1] }}}}</span>
+                    </div>
+                    <div class="acties">
+                        <button type="button" class="taak-volgorde-btn taak-omhoog taak-verplaats-ajax" data-url="/taken/verplaats/{{{{ item[0] }}}}/omhoog" data-richting="omhoog" title="Omhoog">↑</button>
+                        <button type="button" class="taak-volgorde-btn taak-omlaag taak-verplaats-ajax" data-url="/taken/verplaats/{{{{ item[0] }}}}/omlaag" data-richting="omlaag" title="Omlaag">↓</button>
                         <button type="button" class="icoon-knop verwijder-knop verwijder-ajax" data-url="/verwijder/{{{{ item[0] }}}}" data-confirm="Weet je zeker dat je deze taak wilt verwijderen?" title="Verwijderen">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                         </button>
@@ -431,7 +462,7 @@ HTML_TEMPLATE = f"""
 
     {{% if not verberg_klaar %}}
     <script>
-        const bekendeKasten = {{{{ bekende_kasten | tojson }}}};
+        const bekendeKasten = {{{{ bekende_kasten | default({{}}) | tojson }}}};
         const productInput = document.getElementById('product-input');
         const kastSelect = document.getElementById('kast-select');
         const liveKastNaam = document.getElementById('live-kast-naam');
@@ -507,8 +538,8 @@ HTML_TEMPLATE = f"""
     {{% endif %}}
 
     <script>
-        const isWinkelModus = {{{{ verberg_klaar | tojson }}}};
-        const alleKasten = {{{{ kasten | tojson }}}};
+        const isWinkelModus = {{{{ verberg_klaar | default(false) | tojson }}}};
+        const alleKasten = {{{{ kasten | default([]) | tojson }}}};
         const VINK_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
         const UNDO_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>';
         const VERWIJDER_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
@@ -617,6 +648,26 @@ HTML_TEMPLATE = f"""
 
             const naamSpan = document.createElement('span');
             naamSpan.textContent = item.omschrijving;
+            tekstDiv.appendChild(naamSpan);
+
+            const actiesDiv = document.createElement('div');
+            actiesDiv.className = 'acties';
+
+            const omhoogBtn = document.createElement('button');
+            omhoogBtn.type = 'button';
+            omhoogBtn.className = 'taak-volgorde-btn taak-omhoog taak-verplaats-ajax';
+            omhoogBtn.dataset.url = `/taken/verplaats/${{item.id}}/omhoog`;
+            omhoogBtn.dataset.richting = 'omhoog';
+            omhoogBtn.title = 'Omhoog';
+            omhoogBtn.textContent = '↑';
+
+            const omlaagBtn = document.createElement('button');
+            omlaagBtn.type = 'button';
+            omlaagBtn.className = 'taak-volgorde-btn taak-omlaag taak-verplaats-ajax';
+            omlaagBtn.dataset.url = `/taken/verplaats/${{item.id}}/omlaag`;
+            omlaagBtn.dataset.richting = 'omlaag';
+            omlaagBtn.title = 'Omlaag';
+            omlaagBtn.textContent = '↓';
 
             const delBtn = document.createElement('button');
             delBtn.type = 'button';
@@ -626,8 +677,8 @@ HTML_TEMPLATE = f"""
             delBtn.title = 'Verwijderen';
             delBtn.innerHTML = VERWIJDER_SVG;
 
-            tekstDiv.append(naamSpan, delBtn);
-            li.appendChild(tekstDiv);
+            actiesDiv.append(omhoogBtn, omlaagBtn, delBtn);
+            li.append(tekstDiv, actiesDiv);
             return li;
         }}
 
@@ -809,6 +860,28 @@ HTML_TEMPLATE = f"""
                 return;
             }}
 
+            const verplaatsTaakKnop = e.target.closest('.taak-verplaats-ajax');
+            if (verplaatsTaakKnop) {{
+                e.preventDefault();
+                const rij = verplaatsTaakKnop.closest('li.item-rij');
+                const richting = verplaatsTaakKnop.dataset.richting;
+
+                if (richting === 'omhoog' && rij.previousElementSibling) {{
+                    rij.parentElement.insertBefore(rij, rij.previousElementSibling);
+                }} else if (richting === 'omlaag' && rij.nextElementSibling) {{
+                    rij.parentElement.insertBefore(rij.nextElementSibling, rij);
+                }} else {{
+                    return;
+                }}
+
+                fetch(verplaatsTaakKnop.dataset.url, {{
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {{ 'X-Requested-With': 'XMLHttpRequest' }}
+                }}).catch(() => {{}});
+                return;
+            }}
+
             const verwijderKnop = e.target.closest('.verwijder-ajax');
             if (verwijderKnop) {{
                 e.preventDefault();
@@ -892,7 +965,7 @@ def index():
         if not actieve_kast or actieve_kast not in kasten:
             actieve_kast = kasten[0] if kasten else "Overig"
 
-        c.execute("SELECT id, omschrijving FROM items WHERE lijst = 'taken' ORDER BY id DESC")
+        c.execute("SELECT id, omschrijving FROM items WHERE lijst = 'taken' ORDER BY volgorde DESC, id DESC")
         taken = c.fetchall()
 
         c.execute("SELECT id, omschrijving, klaar, aantal, kast FROM items WHERE lijst = 'boodschappen' ORDER BY id DESC")
@@ -1000,12 +1073,15 @@ def toevoegen(lijst):
                     c.execute("SELECT kast FROM product_kasten WHERE product_naam = ?", (omschrijving.lower(),))
                     rij = c.fetchone()
                     kast = rij[0] if rij else "Overig"
+                volgorde = 0
             else:
                 aantal, kast = None, None
+                c.execute("SELECT COALESCE(MAX(volgorde), 0) + 1 FROM items WHERE lijst = 'taken'")
+                volgorde = c.fetchone()[0]
 
             c.execute(
-                "INSERT INTO items (lijst, omschrijving, aantal, kast) VALUES (?, ?, ?, ?)",
-                (lijst, omschrijving, aantal, kast),
+                "INSERT INTO items (lijst, omschrijving, aantal, kast, volgorde) VALUES (?, ?, ?, ?, ?)",
+                (lijst, omschrijving, aantal, kast, volgorde),
             )
             nieuw_item = {
                 "id": c.lastrowid,
@@ -1075,6 +1151,30 @@ def wissel(item_id):
     if request.method == "POST" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return jsonify({"ok": True, "klaar": nieuwe_status})
     return redirect(url_for("index"))
+
+
+@app.route("/taken/verplaats/<int:item_id>/<richting>", methods=["POST"])
+@login_vereist
+def taak_verplaatsen(item_id, richting):
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute("SELECT id FROM items WHERE lijst = 'taken' ORDER BY volgorde DESC, id DESC")
+        taak_ids = [r[0] for r in c.fetchall()]
+
+        if item_id in taak_ids:
+            idx = taak_ids.index(item_id)
+            if richting == "omhoog" and idx > 0:
+                taak_ids[idx], taak_ids[idx - 1] = taak_ids[idx - 1], taak_ids[idx]
+            elif richting == "omlaag" and idx < len(taak_ids) - 1:
+                taak_ids[idx], taak_ids[idx + 1] = taak_ids[idx + 1], taak_ids[idx]
+
+            totaal = len(taak_ids)
+            c.executemany(
+                "UPDATE items SET volgorde = ? WHERE id = ?",
+                [(totaal - pos, t_id) for pos, t_id in enumerate(taak_ids)],
+            )
+            conn.commit()
+    return jsonify({"ok": True})
 
 
 @app.route("/verwijder/<int:item_id>", methods=["GET", "POST"])
